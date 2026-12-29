@@ -159,7 +159,7 @@ const RULES={
   perKg:{muscle:1.4,lean:1.8,feel:1.4}, // grams of protein per kg
   capBMI:25,   // above this BMI, count the weight that matches BMI 25
   stopBMI:30,  // from here the app sends people to a doctor
-  lowBMI:18.5, // below this, "Lean down" is not available
+  lowBMI:18.5, // below this, "Get leaner" is not available
   topupMin:8, // Top up: at least this many grams of protein per 100 kcal
   weekCap:{red:3,oily:2,processed:2} // max times per week
 };
@@ -601,10 +601,10 @@ function form(){
 <fieldset><legend>You</legend>
 <div class="chips">${chip(!p.imp,'unit','0','kg and cm')}${chip(p.imp,'unit','1','lb and feet')}</div>
 <div class="fields">${p.imp?num('ft','Height, feet',ft)+num('in','Height, inches',inch?r(inch)-ft*12:'')+num('w','Weight, lb',p.w?r(p.w*2.20462):''):num('h','Height, cm',p.h?r(p.h):'')+num('w','Weight, kg',p.w?r(p.w*10)/10:'')}${num('age','Age',p.age)}</div></fieldset>
-<fieldset><legend>What do you want?</legend>
-${goal('muscle','Build muscle',rate(RULES.perKg.muscle)+' g of protein per '+(p.imp?'lb':'kg')+' of body weight')}${goal('lean','Lean down',rate(RULES.perKg.lean)+' g per '+(p.imp?'lb':'kg')+', because protein keeps you full')}${goal('feel','Just look and feel better',rate(RULES.perKg.feel)+' g per '+(p.imp?'lb':'kg')+', a solid base')}</fieldset>
+<fieldset><legend>What’s your goal?</legend>
+${goal('muscle','Build muscle',rate(RULES.perKg.muscle)+' g of protein per '+(p.imp?'lb':'kg')+' of body weight')}${goal('lean','Get leaner',rate(RULES.perKg.lean)+' g per '+(p.imp?'lb':'kg')+', because protein keeps you full')}${goal('feel','Just look and feel better',rate(RULES.perKg.feel)+' g per '+(p.imp?'lb':'kg')+', a solid base')}</fieldset>
 <fieldset><legend>Allergies</legend>
-<p class="soft">Foods with these are removed completely. If yours isn’t listed, mark the foods as “Never” further down.</p>
+<p class="soft">Foods that usually contain these are left out. Brands differ, so always check the label. If yours isn’t listed, mark the foods as “Never” further down.</p>
 <div class="chips">${ALLERGENS.map(a=>chip(p.allergies.includes(a),'allergies',a,a[0].toUpperCase()+a.slice(1))).join('')}</div></fieldset>
 <fieldset><legend>What don’t you eat?</legend>
 <div class="chips">${Object.entries(SKIPS).map(([k,t])=>chip(p.skip.includes(k),'skip',k,t)).join('')}</div>
@@ -630,7 +630,7 @@ function plan(){
 ${c.bmi<RULES.lowBMI?'<div class="note"><p>Your weight is low for your height. If you didn’t choose that, or you’re losing weight, please see a doctor.</p></div>':''}
 ${p.age>=65?'<div class="note"><p>Over 65, check with your doctor before eating a lot more protein. Kidney problems often have no symptoms.</p></div>':''}
 <div class="seg" role="group" aria-label="Kind of week">${chip(lz,'mode','lazy',(lz?CHECK:'')+'Lazy week')}${chip(!lz,'mode','varied',(lz?'':CHECK)+'Varied week')}</div>${said()}
-${lz?`<div class="week two" role="group" aria-label="Choose days">${BLOCKS.map((x,i)=>`<button class="day" aria-pressed="${i===b}" data-a="day" data-v="${x[0]}">${i?'Thu to Sun<small>(new meals)</small>':'Mon to Wed<small>(same meals)</small>'}</button>`).join('')}</div>`
+${lz?`<p class="soft" style="text-align:center;margin:10px auto 0">Cook twice, eat the same meals for a few days.</p><div class="week two" role="group" aria-label="Choose days">${BLOCKS.map((x,i)=>`<button class="day" aria-pressed="${i===b}" data-a="day" data-v="${x[0]}">${i?'Thu to Sun<small>(new meals)</small>':'Mon to Wed<small>(same meals)</small>'}</button>`).join('')}</div>`
 :`${S.mode==='lazy'?recipesFor(p).length?'<p class="soft" style="margin:10px 0 0">The lazy week is built around chicken, and your answers rule it out. Here is a varied week instead.</p>':`<div class="note" style="margin:14px 0 0">${author()}<p>Here is a varied week that fits your answers instead.</p></div>`:''}<div class="week" role="group" aria-label="Choose a day">${S.week.map((d,i)=>`<button class="day" aria-pressed="${i===V.day}" aria-label="${DAYL[i]}" data-a="day" data-v="${i}">${DAYS[i]}</button>`).join('')}</div>`}
 ${lz?cook(day,b):''}<h2 class="rule">${lz?`Daily meals (${b?'Thu to Sun':'Mon to Wed'})`:DAYL[V.day]}</h2>
 <p class="soft" style="margin:6px 0 0">About ${sum} g in total. ${lz?'Tap a meal for the recipe or to swap it.':'Eat these in any order. Tap a food to swap it.'}</p>
@@ -727,7 +727,7 @@ function topups(g){
 }
 function topup(){
   const every=topups(V.short),l=V.more?every:every.slice(0,8);
-  return`<h1>Short on protein today?</h1><p style="margin:12px 0">Roughly how much is missing?</p>
+  return`<h1>Short on protein today?</h1><p style="margin:12px 0">Roughly how much is missing? No need to be exact.</p>
 <div class="chips">${[10,20,30,40].map(g=>chip(V.short===g,'short',g,g+' g')).join('')}</div>
 <h2 style="margin-top:24px">${l.length>1?'Pick one of these':l.length?'Eat this':'Nothing ready to eat this time'}</h2>${l.length?`<p class="soft" style="margin:6px 0 0">No cooking. Everything here has at least ${RULES.topupMin} g of protein per 100 calories.</p>`:''}${l.length&&l.every(x=>x.reduce((s,y)=>s+y.f.p*y.amt/100,0)<V.short-8)?`<p style="margin-top:8px">${l.length>1?'None of these covers it alone, so take two.':'It won’t cover everything, but it helps.'}</p>`:''}
 ${l.length?`<ul class="stack">${l.map(x=>`<li><div class="blk">${x.length>1?`<span class="duo">${x.map(y=>pic(y.f.id)).join('')}</span>`:pic(x[0].f.id)}<span class="txt">${x.length>1?'<span class="tag">Eat both</span>':''}${x.map(y=>`<b>${esc(y.f.n)}</b><span class="soft">${label(y.f,y.amt)}</span>${y.f.h&&x.length<2?`<span class="soft small hint">${y.f.h}</span>`:''}`).join('<br>')}</span>${mark(x.reduce((s,y)=>s+y.f.p*y.amt/100,0),x[0].f.f)}</div></li>`).join('')}</ul>`:'<div class="note" style="margin-top:14px"><p>No ready-to-eat foods fit your answers. Eat a bit more at your next meal instead.</p></div>'}
