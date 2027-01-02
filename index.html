@@ -81,6 +81,9 @@ input[type=checkbox]:checked{border-color:var(--red);background-image:url("data:
 details{border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);margin:18px 0}
 details:not(.rec)+details:not(.rec){margin-top:-18px;border-top:0}
 summary{cursor:pointer;padding:14px 34px 14px 0;font-weight:700;list-style:none;position:relative}
+details.sub{margin:0;border-bottom:0}
+details.sub+details.sub{margin-top:0;border-top:1.5px solid var(--line)}
+details .note{margin-top:4px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";position:absolute;right:8px;top:50%;width:9px;height:9px;border:solid var(--red);border-width:0 2.5px 2.5px 0;transform:translateY(-70%) rotate(45deg)}
 details[open]>summary::after{transform:translateY(-30%) rotate(225deg)}
@@ -236,9 +239,9 @@ const RECIPES=[
 {id:'r8',food:'pork',n:'Whole roast pork tenderloin',g:'Pork',red:1,w:3,t:'35 minutes',al:['mustard'],x:['Mustard','Garlic'],s:['Rub {w} of pork tenderloin with salt, mustard and garlic.','Roast at 200°C (400°F) for 25 to 30 minutes.','Check the thickest part: clear juices, 75°C (165°F) inside.','Rest for 5 minutes, then slice.']}
 ];
 const REC=Object.fromEntries(RECIPES.map(x=>[x.id,x]));
-/* need: shown only if the person can eat at least one of these foods */
+/* eat: shown under eating tips in the plan, the rest under cooking tips in Recipes. need: shown only if the person can eat at least one of these foods */
 const TIPS=[
-{b:'Use spray oil.',t:'A tablespoon of oil has about 120 calories. A one-second spray has under 10.'},
+{eat:1,b:'Use spray oil.',t:'A tablespoon of oil has about 120 calories. A one-second spray has under 10.'},
 {b:'Cook a big batch.',t:'It takes almost the same time as one portion.'},
 {b:'Fridge for three days, freezer for the rest.',t:'Freeze anything you won’t eat by then, and reheat food only once, until it’s steaming.'},
 {b:'Chill it within two hours.',t:'Split it into boxes so it cools faster.'},
@@ -246,7 +249,7 @@ const TIPS=[
 {b:'Don’t wash raw chicken.',t:'Splashes spread bacteria around the kitchen.',need:['chicken','thigh']},
 {b:'Change the spices, not the recipe.',t:'Paprika, curry powder and Italian herbs make three different meals.'},
 {b:'Buy frozen vegetables.',t:'They’re as good as fresh, and nobody has to chop them.'},
-{b:'Swap mayo and cream for Greek yogurt.',t:'Add garlic and salt and you have a sauce.',need:['greek']},
+{eat:1,b:'Swap mayo and cream for Greek yogurt.',t:'Add garlic and salt and you have a sauce.',need:['greek']},
 {b:'Keep something for the days you can’t be bothered.',t:'{list}. No cooking, or almost none.',need:['tuna','eggs','cottage'],names:{tuna:'tinned tuna',eggs:'eggs',cottage:'cottage cheese'}}
 ];
 
@@ -290,6 +293,20 @@ const READY=[
 {id:'chickenbites',n:'Cooked chicken bites',f:'meat',p:21,k:209,a:[40,80,150,10],al:PROC,w:8.7},
 {id:'skimmed',n:'Low-fat or skimmed milk',f:'dairy',p:3.5,k:41,a:[250,300,500,50],ml:1,al:[MILK],w:1}
 ].filter(f=>f.p*100/f.k>=RULES.topupMin-.001);
+
+/* Fibre per usual portion (British Nutrition Foundation, peas: British Heart Foundation). g: grams of fibre */
+const FIBRE=[
+{id:'beans',n:'Kidney beans',q:'half a tin, 120 g',g:9,al:['sulphites']},
+{id:'pasta',n:'Wholegrain pasta',q:'180 g cooked',g:9,al:[GLU,EGG,SOY]},
+{id:'lentils',n:'Lentils',q:'120 g cooked',g:8,al:['sulphites']},
+{id:'bread',n:'Wholemeal bread',q:'2 slices',g:6,al:[GLU,SOY,MILK,'sesame']},
+{id:'potatoes',n:'Baked potato with the skin on',q:'1 medium',g:5},
+{id:'peas',n:'Green peas',q:'80 g, a handful',g:4},
+{id:'oats',n:'Porridge oats',q:'45 g dry',g:4,al:[GLU]},
+{id:'carrots',n:'Carrots',q:'80 g, 1 medium',g:3},
+{id:'berries',n:'Berries',q:'80 g, a handful',g:3},
+{id:'almonds',n:'Almonds',q:'20 g, a small handful',g:2,al:['nuts','peanuts']}
+];
 
 /* Sides: not counted in the plan. g: portion, p: protein per 100 g */
 const SIDES=[
@@ -508,10 +525,24 @@ function lowfat(){
   return`<div class="note"><h3 style="margin-bottom:6px">Go for the low-fat version</h3><p>It works better for ${list(y)}: about the same protein, fewer calories.${t?` But don’t avoid ${t}. Their fat is good for you.`:''}</p></div>`;
 }
 function shopTip(){const e=eats(),y=[e.dairy&&'low-fat dairy',e.mince&&'lean mince'].filter(Boolean);return(y.length?`Pick ${list(y)}. `:'')+(e.raw?`${isLazy()?'Buy the Thursday meat fresh, or freeze it until then.':'Freeze raw meat or fish you won’t cook within two days.'}`:'')}
+function eating(){
+  const l=FIBRE.filter(x=>!(x.al||[]).some(a=>S.p.allergies.includes(a))&&!S.p.no.includes(x.id));
+  return`<details><summary>Want some eating tips?</summary>
+<p>Protein comes first. These small things help too.</p>
+${tips(true)}${lowfat()}
+<details class="sub"><summary>Why do I need fibre?</summary>
+<ul class="tips"><li><b>It fills you up.</b> Handy if you want to eat less without counting anything.</li><li><b>It keeps you regular.</b> You’ll notice, especially once you eat more meat.</li><li><b>It’s good for you in the long run.</b> People who eat plenty of fibre are less likely to get heart disease, type 2 diabetes or bowel cancer.</li></ul>
+<p>Adults need about 30 g a day, and most get closer to 20 g.</p></details>
+<details class="sub"><summary>Where do I get fibre?</summary>
+<p>Don’t count it. Just add one or two of these to every meal.</p>
+<ul class="shop">${l.map(x=>`<li class="side">${pic(x.id)}<span>${x.n}<br><span class="soft small">${x.q}</span></span><b>${x.g} g</b></li>`).join('')}</ul>
+<p>Add it slowly over a couple of weeks and drink more water, or your stomach will complain. If you have a bowel condition such as IBS or Crohn’s, ask your doctor first.</p></details>
+</details>`;
+}
 function sides(day,c){
   const l=SIDES.filter(x=>!(x.al||[]).some(a=>S.p.allergies.includes(a))&&!S.p.no.includes(x.id)&&!day.some(i=>i.id===x.id||(x.id==='beans'&&i.id==='lentils'))).sort((a,b)=>b.g*b.p-a.g*a.p);
   const two=2*l.reduce((s,x)=>s+x.g*x.p/100,0)/l.length,k=Math.round((c.k+two/c.ref)*10)/10;
-  return`<details style="margin-top:26px"><summary>Need ideas for sides?</summary>
+  return`<details><summary>Need ideas for sides?</summary>
 <p><b>You don’t have to eat these, but they can help you get the result you want.</b> The ones with the most protein come first.</p>
 <p>Your target leaves room for the rest of your food. Two sides a day add about ${r(two)} g of protein, which takes you to roughly ${rate(k)} g per ${S.p.imp?'lb':'kg'} without counting anything.</p>
 <ul class="shop">${l.map(x=>`<li class="side">${pic(x.id)}<span>${x.n}<br><span class="soft small">${label(x,x.g)}</span></span><b>${r(x.g*x.p/100)} g</b></li>`).join('')}</ul>
@@ -565,6 +596,8 @@ pasta:white('<path d="M20 28c6-9 12-9 18-2s13 6 21 0M22 24c8-7 14-6 19 0s10 5 16
 potato:'<path d="M9 34c0-12 10-20 22-18s19 10 17 21-12 16-22 14S9 44 9 34Z" fill="#d9ab69"/><path d="M42 42c1-9 9-14 17-12s14 8 12 15-9 10-17 9-13-5-12-12Z" fill="#e3b97b"/><path d="M20 28l2 1M30 25l2 1M26 40l2 0M36 36l2 0M55 40l2 0M62 45l2 0" stroke-width="2"/>',
 bread:'<path d="M14 24c-6-8 4-16 16-14 14-3 26 2 25 11-1 4-4 5-4 8v21H18V29c0-2-2-3-4-5Z" fill="#c98d57"/><path d="M21 25c-4-6 3-9 10-8 9-2 18 0 17 6-1 3-3 4-3 7v14H23V30c0-2-1-3-2-5Z" fill="#f3d9ac" stroke-width="1.3"/><path d="M29 27l3-1M37 25l3 1M30 36l3-1M38 38l3-1" stroke-width="1.6"/>',
 rice:white('<path d="M19 27c3-12 12-17 21-17s18 5 21 17c-8 5-34 5-42 0Z" fill="#fffdf7" stroke="#b9ab93" stroke-width="1.6"/><path d="M30 20l3-2M40 16l3 1M49 22l2-2M36 25l3-1M27 26l3 0M45 27l3-1" stroke="#cbbfa9" stroke-width="1.7"/>'),
+carrots:'<path d="M58 20C48 12 36 22 24 34 16 42 10 50 9 54c5 0 14-4 24-11 14-10 31-15 25-23Z" fill="#e8883c" stroke="#a9551c"/><path d="M33 30l5 5M26 38l6 4M45 23l4 6" stroke="#a9551c" stroke-width="1.8"/><path d="M57 20c-1-7 2-13 8-16 1 5 0 8-2 11 5-3 10-3 13 0-4 5-11 8-19 5Z" fill="#6d8249" stroke="#4e6237" stroke-width="1.6"/>',
+berries:'<g fill="#c8372c" stroke="#8d1a14"><path d="M27 20c10-3 18 3 16 13-2 9-9 17-15 19-7-2-15-10-17-19-1-9 6-16 16-13Z"/></g><path d="M27 21l-9-5M27 21l-4-9M27 21l5-9M27 21l9-5" stroke="#4e6237" stroke-width="3"/><path d="M20 30h.1M29 29h.1M36 32h.1M23 38h.1M32 39h.1M28 46h.1" stroke="#f5cf73" stroke-width="2.6"/><g fill="#4c5f8c" stroke="#2c3a5c"><circle cx="56" cy="28" r="9"/><circle cx="63" cy="44" r="9"/><circle cx="47" cy="46" r="8"/></g><path d="M53 26l3 2 3-2M60 42l3 2 3-2M45 44l2 2 3-2" stroke="#c9d3ea" stroke-width="1.8"/>',
 pot:'<path d="M29 9c-4-4 3-5 0-9M40 8c-4-4 3-5 0-9M51 9c-4-4 3-5 0-9" stroke="#d8792c" stroke-width="2.2"/><path d="M13 27h54v18c0 7-6 10-13 10H26c-7 0-13-3-13-10Z" fill="#b3261e" stroke="#8d1a14"/><path d="M13 32c-8-2-10 7-2 8h2M67 32c8-2 10 7 2 8h-2" stroke="#8d1a14" stroke-width="3"/><path d="M11 27c2-8 16-12 29-12s27 4 29 12Z" fill="#c8372c" stroke="#8d1a14"/><circle cx="40" cy="13" r="3" fill="#b3261e" stroke="#8d1a14"/><path d="M22 36v9" stroke="#e6897c" stroke-width="2.6"/>'
 };
 const ARTOF={chicken:'chicken',turkey:'chicken',readychicken:'chicken',thigh:'thigh',chickenmince:'patties',turkeymince:'mince',beefmince:'mince',stew:'steak',steak:'steak',lamb:'steak',pork:'medal',ham:'roast',jerky:'jerky',whitefish:'fish',mackerel:'fish',salmon:'salmon',trout:'salmon',tuna:'tuna',sardines:'sardines',prawns:'prawn',mussels:'mussel',eggs:'eggs',whites:'glass',skyr:'yogurt',greek:'yogurt',quark:'yogurt',soyayog:'yogurt',pudding:'yogurt',cottage:'cottage',milk:'glass',protmilk:'glass',kefir:'glass',soyamilk:'glass',cheddar:'cheese',halloumi:'cheese',babymozz:'mozz',tofu:'tofu',tempeh:'tempeh',seitan:'roast',soyamince:'oats',quorn:'patties',lentils:'lentils',chickpeas:'lentils',beans:'beans',edamame:'peas',peas:'peas',oats:'oats',pb:'jar',almonds:'nuts',pumpkin:'seeds',hemp:'seeds',whey:'tub',vegpowder:'tub',bar:'bar',
@@ -638,8 +671,8 @@ ${missing>10?`<div class="note" style="margin-top:14px"><p>This day is ${r(missi
 <ul class="stack">${day.map((i,n)=>`<li>${block(i,`data-a="open" data-v="${n}" aria-expanded="${V.open===n}"`)}${V.open===n?swap(i):''}</li>`).join('')}</ul>
 ${changer()}
 ${sides(day,c)}
+${eating()}
 ${lazy(c.target)}
-${lowfat()}
 
 ${p.goal==='lean'?'<p>Protein is filling, so many people eat less without counting calories. Not everyone does. If nothing changes after a month, start with smaller extras and fewer sugary drinks.</p>':''}
 ${p.goal==='muscle'?'<p>Food is half of it. Muscle grows when you also train, so aim for two or three short sessions a week.</p>':''}
@@ -656,14 +689,15 @@ function cook(day,b){
 /* Shown to people who can't use any of the meat recipes */
 const author=()=>'<h3 style="margin-bottom:6px">Why there are no meat-free recipes</h3><p>I eat meat, and I only share recipes I’ve tried myself. So I won’t make up ones for a diet I don’t follow.</p>';
 const steps=(x,g)=>`<ol class="steps">${x.s.map(t=>`<li>${t.replace('{w}',amount(F[x.food],g))}</li>`).join('')}</ol>`;
+const tips=eat=>{const ok=allowed(S.p).map(f=>f.id);return`<ul class="tips">${TIPS.filter(t=>!!t.eat===eat).filter(t=>!t.need||t.need.some(i=>ok.includes(i))).map(t=>{let x=t.t;if(t.names){x=x.replace('{list}',list(t.need.filter(i=>ok.includes(i)).map(i=>t.names[i])));x=x[0].toUpperCase()+x.slice(1)}return`<li><b>${t.b}</b> ${x}</li>`}).join('')}</ul>`};
 function recipes(){
   const l=recipesFor(S.p),ok=allowed(S.p).map(f=>f.id),kg=S.p.imp?907:1000;
   return`<h1>Lazy recipes</h1>
 ${l.length?`<p style="margin:12px 0 20px">Each one starts with ${amount(F.chicken,kg)} of raw meat and makes 5 portions, roughly 35 to 45 g of protein each. Cook once, eat for days.</p>`:`<div class="note" style="margin:16px 0 20px">${author()}<p>The tips below work for any diet.</p></div>`}
+<details${l.length?'':' open'}><summary>Cooking tips</summary>${tips(false)}</details>
 ${['Beef','Chicken','Pork'].map(g=>[g,l.filter(x=>x.g===g)]).filter(x=>x[1].length).map(([g,l])=>`<h2 style="margin:26px 0 12px">${g}</h2>${l.map(x=>`<details class="rec"><summary>${pic(x.id)}<span>${x.n}<span class="soft small">${x.t}, ${r(F[x.food].p*kg/500)} g a portion</span></span></summary>${steps(x,kg)}${x.x.length?`<p class="soft">You also need: ${x.x.join(', ').toLowerCase()}.</p>`:''}</details>`).join('')}`).join('')}
 ${S.p.allergies.length&&l.length?'<p><b>Check the label on spice mixes and tins for allergens.</b></p>':''}
-<h2 style="margin:34px 0 8px">Small tips that help</h2>
-<ul class="tips">${TIPS.filter(t=>!t.need||t.need.some(i=>ok.includes(i))).map(t=>{let x=t.t;if(t.names){x=x.replace('{list}',list(t.need.filter(i=>ok.includes(i)).map(i=>t.names[i])));x=x[0].toUpperCase()+x.slice(1)}return`<li><b>${t.b}</b> ${x}</li>`}).join('')}</ul>`;
+`;
 }
 const chgLabel=()=>V.out.length?`Replace ${V.out.length} food${V.out.length>1?'s':''}`:'Give me a whole new list';
 const said=()=>V.said?`<div class="note" role="status" style="margin-top:14px"><p style="display:flex;justify-content:space-between;align-items:center;gap:14px"><span>${V.said}</span>${V.prev?'<button class="link" data-a="undo">Undo</button>':''}</p></div>`:'';
@@ -685,15 +719,14 @@ function swapRecipe(i){
   const x=REC[i.rec],b=blockOf(V.day),day=S.week[V.day],rest=day.filter(y=>y!==i),g=batch(i.rec,b),n=BLOCKS[b].length*day.filter(y=>y.rec===i.rec).length;
   const o=recipesFor(S.p).filter(y=>y.id!==i.rec&&mainOK(y,b,rest)&&!rest.some(z=>z.rec===y.id));
   return`<div class="swap"><h3>${x.n}, ${n} portions</h3>${steps(x,g)}${x.x.length?`<p class="soft">You also need: ${x.x.join(', ').toLowerCase()}.</p>`:''}
-${o.length?'<h3>Swap it for</h3>':''}${o.map(y=>{const a=matchAmt(y.food,prot(i));return`<button class="opt ${F[y.food].f}" data-a="swaprec" data-v="${y.id}">${pic(y.id)}<span><b>${y.n}</b><br><span class="small">${esc(F[y.food].n)}, ${label(F[y.food],a)}</span></span><span>${r(F[y.food].p*a/100)} g</span></button>`}).join('')}
-<div class="row" style="margin-top:6px"><button class="link" data-a="drop" data-v="${i.id}">Never suggest ${esc(F[i.id].n.split(',')[0].toLowerCase())} again</button></div></div>`;
+${o.length?'<h3>Swap it for</h3>':''}${o.map(y=>{const a=matchAmt(y.food,prot(i));return`<button class="opt ${F[y.food].f}" data-a="swaprec" data-v="${y.id}">${pic(y.id)}<span><b>${y.n}</b><br><span class="small">${esc(F[y.food].n)}, ${label(F[y.food],a)}</span></span><span>${r(F[y.food].p*a/100)} g</span></button>`}).join('')}</div>`;
 }
 function swap(i){
   if(i.rec)return swapRecipe(i);
   const o=options(i),f=F[i.id],list=V.all?o:o.slice(0,5);
   return`<div class="swap">${f.h?`<p class="soft">${f.h}.</p>`:''}${recipesFor(S.p).filter(x=>x.food===i.id).map(x=>`<details class="rec"><summary>${pic(x.id)}<span>Recipe: ${x.n}<span class="soft small">${x.t}, for 5 portions</span></span></summary>${steps(x,1000)}</details>`).join('')}${o.length?'<h3>Swap it for</h3>':'<p>Nothing else fits your answers here.</p>'}
 ${list.map(x=>`<button class="opt ${x.f.f}" data-a="swap" data-v="${x.f.id}">${pic(x.f.id)}<span><b>${esc(x.f.n)}</b><br><span class="small">${label(x.f,x.amt)}</span></span><span>${r(x.g)} g</span></button>`).join('')}
-<div class="row" style="margin-top:6px">${o.length>5&&!V.all?'<button class="link" data-a="all">Show all options</button>':''}<button class="link" data-a="drop" data-v="${i.id}">Never suggest this again</button></div></div>`;
+${o.length>5&&!V.all?'<button class="link" data-a="all">Show all options</button>':''}</div>`;
 }
 function shopItems(){
   const t={};S.week.flat().forEach(i=>t[i.id]=(t[i.id]||0)+i.amt);
@@ -804,7 +837,6 @@ document.addEventListener('click',e=>{
     i.amt=matchAmt(v,prot(i));i.id=v;if(Math.abs(total(day)-T)>8)fit(day,T);if(isLazy())setBlock(V.day,day);
     S.checked=S.checked.filter(x=>x!==v);V.open=-1;save();draw();
   }
-  if(a==='drop'){if(!enough([v]))return done('Too few foods would be left. Allow a few more first.');keep();dropFoods([v]);S.checked=S.checked.filter(x=>x!==v);done(esc(F[v].n)+' is out.')}
   if(a==='chg'){e.preventDefault();V.chg=!V.chg;V.said='';draw()}
   if(a==='out'){toggle(V.out,v);b.setAttribute('aria-pressed',V.out.includes(v));document.getElementById('refresh').textContent=chgLabel();return}
   if(a==='refresh'){
